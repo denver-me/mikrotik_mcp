@@ -49,6 +49,18 @@ public final class CredentialDatabase implements AutoCloseable {
         return records;
     }
 
+    public CredentialRecord findByName(String name) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT id, name, host, transport, port, username, auth_type, password, "
+                        + "private_key_path, private_key_passphrase, verify_tls "
+                        + "FROM router_credentials WHERE name=?")) {
+            statement.setString(1, name);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? read(result) : null;
+            }
+        }
+    }
+
     public void save(CredentialRecord record) throws SQLException {
         if (record.id() == null) {
             try (PreparedStatement statement = connection.prepareStatement(

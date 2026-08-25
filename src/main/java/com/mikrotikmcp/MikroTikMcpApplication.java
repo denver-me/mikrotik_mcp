@@ -6,6 +6,8 @@ import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
 import io.modelcontextprotocol.json.McpJsonDefaults;
 import com.mikrotikmcp.router.CommandLibrarySample;
 import com.mikrotikmcp.router.RouterExecSample;
+import com.mikrotikmcp.router.RouterProfilesTool;
+import com.mikrotikmcp.logging.McpLogging;
 import io.modelcontextprotocol.spec.McpSchema;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.Tool;
@@ -25,6 +27,7 @@ public final class MikroTikMcpApplication {
     }
 
     public static void main(String[] args) {
+        McpLogging.initialize();
         var transportProvider = new StdioServerTransportProvider(McpJsonDefaults.getMapper());
         McpSyncServer server = McpServer.sync(transportProvider)
                 .serverInfo("mikrotik-mcp", "0.1.0")
@@ -48,6 +51,7 @@ public final class MikroTikMcpApplication {
                 .build();
 
         server.addTool(RouterExecSample.tool());
+        server.addTool(RouterProfilesTool.tool());
         server.addTool(CommandLibrarySample.tool());
 
         Runtime.getRuntime().addShutdownHook(new Thread(server::close));

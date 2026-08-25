@@ -201,7 +201,7 @@ public final class RouterCommandCompiler {
 
     private static String cliValue(Object value) {
         String text = String.valueOf(value);
-        return text.matches("[A-Za-z0-9_.*:/@+-]+") ? text : '"' + text.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
+        return text.matches("[A-Za-z0-9_.*:/@+,=-]+") ? text : '"' + text.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
     }
 
     private static void appendWhere(StringBuilder builder, Object where) {

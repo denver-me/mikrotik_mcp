@@ -14,6 +14,7 @@ import java.util.Map;
  * Opt-in example showing transport selection at tool-call time.
  */
 public final class RouterExecSample {
+    private static final RouterExecutionService EXECUTION_SERVICE = new RouterExecutionService();
 
     private RouterExecSample() {
     }
@@ -35,15 +36,18 @@ public final class RouterExecSample {
                                                 "transport", Map.of(
                                                         "type", "string",
                                                         "enum", List.of("ssh", "api", "rest")),
+                                                "profile", Map.of(
+                                                        "type", "string",
+                                                        "description", "Credential profile name from the local SQLite database."),
                                                 "operation", Map.of(
                                                         "type", "string",
                                                         "description", "Normalized operation, for example interface.list."),
                                                 "parameters", Map.of(
                                                         "type", "object",
                                                         "description", "Arguments for the normalized operation.")),
-                                        "required", List.of("transport", "operation"),
+                                        "required", List.of("transport", "profile", "operation"),
                                         "additionalProperties", false))
-                        .description("Compiles one normalized router operation for the selected transport.")
+                        .description("Executes one normalized RouterOS operation using one named local credential profile and the selected transport.")
                         .build())
                 .callHandler((exchange, request) -> execute(request))
                 .build();
@@ -51,6 +55,7 @@ public final class RouterExecSample {
 
     private static CallToolResult execute(CallToolRequest request) {
         String transportValue = String.valueOf(request.arguments().get("transport"));
+        String profile = String.valueOf(request.arguments().get("profile"));
         String operation = String.valueOf(request.arguments().get("operation"));
         Object rawParameters = request.arguments().get("parameters");
         Map<String, Object> parameters = rawParameters instanceof Map<?, ?> map
@@ -68,9 +73,12 @@ public final class RouterExecSample {
         }
 
         try {
-            CompiledRouterCommand compiled = new RouterCommandCompiler().compile(
-                    new SurfaceCommand(operation, parameters), transport);
-            return compiled(compiled);
+            RouterExecutionResult result = EXECUTION_SERVICE.execute(
+                    profile, new SurfaceCommand(operation, parameters), transport);
+            return CallToolResult.builder()
+                    .content(List.of(new McpSchema.TextContent(result.asText())))
+                    .isError(!result.success())
+                    .build();
         }
         catch (Exception exception) {
             return error(String.valueOf(exception.getMessage()));
