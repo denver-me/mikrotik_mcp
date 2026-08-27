@@ -2,7 +2,7 @@ $ErrorActionPreference = "Stop"
 
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $wixVersion = "5.0.2"
-$installerVersion = "0.2.0"
+$installerVersion = "0.4.0"
 
 if (-not (Get-Command mvn -ErrorAction SilentlyContinue)) {
     throw "Maven is required on PATH."

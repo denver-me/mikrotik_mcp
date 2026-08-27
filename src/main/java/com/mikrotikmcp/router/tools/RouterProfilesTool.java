@@ -1,4 +1,4 @@
-package com.mikrotikmcp.router;
+package com.mikrotikmcp.router.tools;
 
 import com.mikrotikmcp.credentials.CredentialDatabase;
 import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
@@ -26,7 +26,7 @@ public final class RouterProfilesTool {
                     try (CredentialDatabase database = CredentialDatabase.openDefault()) {
                         List<String> profiles = database.findAll().stream()
                                 .map(profile -> profile.name() + " host=" + profile.host()
-                                        + " transport=" + profile.transport() + " port=" + profile.port())
+                                        + " routing=automatic")
                                 .toList();
                         return CallToolResult.builder()
                                 .content(List.of(new McpSchema.TextContent(

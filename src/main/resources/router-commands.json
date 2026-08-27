@@ -1,0 +1,405 @@
+{
+  "schemaVersion": 1,
+  "commands": [
+    {
+      "operation": "interface.list",
+      "description": "List interfaces and operational state",
+      "mutating": false,
+      "optionalParameters": ["where", "proplist"],
+      "shape": "RESOURCE_LIST",
+      "resource": "/interface"
+    },
+    {
+      "operation": "interface.get",
+      "description": "Read one interface",
+      "mutating": false,
+      "requiredParameters": ["id"],
+      "optionalParameters": ["proplist"],
+      "shape": "RESOURCE_GET",
+      "resource": "/interface"
+    },
+    {
+      "operation": "interface.add",
+      "description": "Create an interface entry",
+      "mutating": true,
+      "requiredParameters": ["properties"],
+      "shape": "RESOURCE_ADD",
+      "resource": "/interface"
+    },
+    {
+      "operation": "interface.set",
+      "description": "Update an interface entry",
+      "mutating": true,
+      "requiredParameters": ["id", "properties"],
+      "shape": "RESOURCE_SET",
+      "resource": "/interface"
+    },
+    {
+      "operation": "interface.enable",
+      "description": "Enable an interface",
+      "mutating": true,
+      "requiredParameters": ["id"],
+      "shape": "RESOURCE_ID_ACTION",
+      "resource": "/interface",
+      "action": "enable"
+    },
+    {
+      "operation": "interface.disable",
+      "description": "Disable an interface",
+      "mutating": true,
+      "requiredParameters": ["id"],
+      "shape": "RESOURCE_ID_ACTION",
+      "resource": "/interface",
+      "action": "disable"
+    },
+    {
+      "operation": "interface.remove",
+      "description": "Remove an interface entry",
+      "mutating": true,
+      "requiredParameters": ["id"],
+      "shape": "RESOURCE_ID_ACTION",
+      "resource": "/interface",
+      "action": "remove"
+    },
+    {
+      "operation": "interface.ethernet.monitor",
+      "description": "Read one Ethernet interface's live link status once",
+      "mutating": false,
+      "requiredParameters": ["interface"],
+      "optionalParameters": ["proplist"],
+      "shape": "ONE_SHOT",
+      "transportCommands": {
+        "SSH": {"command": "/interface/ethernet monitor", "parameters": {"numbers": "interface"}, "flags": ["once"], "proplist": true},
+        "API": {"command": "/interface/ethernet/monitor", "parameters": {"numbers": "interface"}, "flags": ["once"], "proplist": true},
+        "REST": {"method": "POST", "path": "/rest/interface/ethernet/monitor", "parameters": {"numbers": "interface"}, "flags": ["once"], "proplist": true}
+      }
+    },
+    {
+      "operation": "interface.traffic.monitor",
+      "description": "Read one interface's traffic counters once",
+      "mutating": false,
+      "requiredParameters": ["interface"],
+      "optionalParameters": ["proplist"],
+      "shape": "ONE_SHOT",
+      "transportCommands": {
+        "SSH": {"command": "/interface monitor-traffic", "parameters": {"interface": "interface"}, "flags": ["once"], "proplist": true},
+        "API": {"command": "/interface/monitor-traffic", "parameters": {"interface": "interface"}, "flags": ["once"], "proplist": true},
+        "REST": {"method": "POST", "path": "/rest/interface/monitor-traffic", "parameters": {"interface": "interface"}, "flags": ["once"], "proplist": true}
+      }
+    },
+    {
+      "operation": "interface.ethernet.cable-test",
+      "description": "Run a cable test on one Ethernet interface",
+      "mutating": true,
+      "requiredParameters": ["interface"],
+      "shape": "ONE_SHOT",
+      "transportCommands": {
+        "SSH": {"command": "/interface/ethernet cable-test", "parameters": {"numbers": "interface"}},
+        "API": {"command": "/interface/ethernet/cable-test", "parameters": {"numbers": "interface"}},
+        "REST": {"method": "POST", "path": "/rest/interface/ethernet/cable-test", "parameters": {"numbers": "interface"}}
+      }
+    },
+    {
+      "operation": "interface.bridge.host.list",
+      "description": "List MAC addresses learned by bridges",
+      "mutating": false,
+      "optionalParameters": ["where", "proplist"],
+      "shape": "RESOURCE_LIST",
+      "resource": "/interface/bridge/host"
+    },
+    {
+      "operation": "ip.address.list",
+      "description": "List IP addresses",
+      "mutating": false,
+      "optionalParameters": ["where", "proplist"],
+      "shape": "RESOURCE_LIST",
+      "resource": "/ip/address"
+    },
+    {
+      "operation": "ip.address.add",
+      "description": "Create an IP address",
+      "mutating": true,
+      "requiredParameters": ["properties"],
+      "shape": "RESOURCE_ADD",
+      "resource": "/ip/address"
+    },
+    {
+      "operation": "ip.address.remove",
+      "description": "Remove an IP address",
+      "mutating": true,
+      "requiredParameters": ["id"],
+      "shape": "RESOURCE_ID_ACTION",
+      "resource": "/ip/address",
+      "action": "remove"
+    },
+    {
+      "operation": "ip.arp.list",
+      "description": "List ARP and neighbor-cache entries",
+      "mutating": false,
+      "optionalParameters": ["where", "proplist"],
+      "shape": "RESOURCE_LIST",
+      "resource": "/ip/arp"
+    },
+    {
+      "operation": "ip.arp.get",
+      "description": "Read one ARP entry",
+      "mutating": false,
+      "requiredParameters": ["id"],
+      "optionalParameters": ["proplist"],
+      "shape": "RESOURCE_GET",
+      "resource": "/ip/arp"
+    },
+    {
+      "operation": "ip.neighbor.list",
+      "description": "List discovered MikroTik and LLDP neighbors",
+      "mutating": false,
+      "optionalParameters": ["where", "proplist"],
+      "shape": "RESOURCE_LIST",
+      "resource": "/ip/neighbor"
+    },
+    {
+      "operation": "ipv6.neighbor.list",
+      "description": "List IPv6 neighbor-discovery cache entries",
+      "mutating": false,
+      "optionalParameters": ["where", "proplist"],
+      "shape": "RESOURCE_LIST",
+      "resource": "/ipv6/neighbor"
+    },
+    {
+      "operation": "ip.dhcp-server.lease.list",
+      "description": "List DHCP leases and bound client state",
+      "mutating": false,
+      "optionalParameters": ["where", "proplist"],
+      "shape": "RESOURCE_LIST",
+      "resource": "/ip/dhcp-server/lease"
+    },
+    {
+      "operation": "ip.route.list",
+      "description": "List IP routes and active route state",
+      "mutating": false,
+      "optionalParameters": ["where", "proplist"],
+      "shape": "RESOURCE_LIST",
+      "resource": "/ip/route"
+    },
+    {
+      "operation": "ip.route.get",
+      "description": "Read one IP route",
+      "mutating": false,
+      "requiredParameters": ["id"],
+      "optionalParameters": ["proplist"],
+      "shape": "RESOURCE_GET",
+      "resource": "/ip/route"
+    },
+    {
+      "operation": "ip.route.add",
+      "description": "Create an IP route",
+      "mutating": true,
+      "requiredParameters": ["properties"],
+      "shape": "RESOURCE_ADD",
+      "resource": "/ip/route"
+    },
+    {
+      "operation": "ip.route.remove",
+      "description": "Remove an IP route",
+      "mutating": true,
+      "requiredParameters": ["id"],
+      "shape": "RESOURCE_ID_ACTION",
+      "resource": "/ip/route",
+      "action": "remove"
+    },
+    {
+      "operation": "ip.firewall.connection.list",
+      "description": "List tracked firewall connections",
+      "mutating": false,
+      "optionalParameters": ["where", "proplist"],
+      "shape": "RESOURCE_LIST",
+      "resource": "/ip/firewall/connection"
+    },
+    {
+      "operation": "routing.rule.list",
+      "description": "List policy-routing rules",
+      "mutating": false,
+      "optionalParameters": ["where", "proplist"],
+      "shape": "RESOURCE_LIST",
+      "resource": "/routing/rule"
+    },
+    {
+      "operation": "routing.bgp.session.list",
+      "description": "List RouterOS v7 BGP session state",
+      "mutating": false,
+      "optionalParameters": ["where", "proplist"],
+      "shape": "RESOURCE_LIST",
+      "resource": "/routing/bgp/session"
+    },
+    {
+      "operation": "routing.ospf.neighbor.list",
+      "description": "List RouterOS v7 OSPF neighbor state",
+      "mutating": false,
+      "optionalParameters": ["where", "proplist"],
+      "shape": "RESOURCE_LIST",
+      "resource": "/routing/ospf/neighbor"
+    },
+    {
+      "operation": "ip.dns.status",
+      "description": "Read DNS resolver configuration and cache statistics",
+      "mutating": false,
+      "optionalParameters": ["proplist"],
+      "shape": "SINGLETON_PRINT",
+      "resource": "/ip/dns"
+    },
+    {
+      "operation": "ip.dns.cache.list",
+      "description": "List normal DNS cache entries",
+      "mutating": false,
+      "optionalParameters": ["where", "proplist"],
+      "shape": "RESOURCE_LIST",
+      "resource": "/ip/dns/cache"
+    },
+    {
+      "operation": "ip.dns.cache.all.list",
+      "description": "List all DNS cache records including PTR records",
+      "mutating": false,
+      "optionalParameters": ["where", "proplist"],
+      "shape": "RESOURCE_LIST",
+      "resource": "/ip/dns/cache/all"
+    },
+    {
+      "operation": "system.resource",
+      "description": "Read CPU, memory, storage, uptime, and RouterOS version",
+      "mutating": false,
+      "optionalParameters": ["proplist"],
+      "shape": "SINGLETON_PRINT",
+      "resource": "/system/resource"
+    },
+    {
+      "operation": "system.health",
+      "description": "Read board voltage, temperature, fan, and power health sensors",
+      "mutating": false,
+      "optionalParameters": ["proplist"],
+      "shape": "SINGLETON_PRINT",
+      "resource": "/system/health"
+    },
+    {
+      "operation": "system.routerboard",
+      "description": "Read RouterBOARD firmware and hardware information",
+      "mutating": false,
+      "optionalParameters": ["proplist"],
+      "shape": "SINGLETON_PRINT",
+      "resource": "/system/routerboard"
+    },
+    {
+      "operation": "system.package.list",
+      "description": "List installed RouterOS packages and versions",
+      "mutating": false,
+      "optionalParameters": ["where", "proplist"],
+      "shape": "RESOURCE_LIST",
+      "resource": "/system/package"
+    },
+    {
+      "operation": "system.history.list",
+      "description": "List recent configuration changes",
+      "mutating": false,
+      "optionalParameters": ["where", "proplist"],
+      "shape": "RESOURCE_LIST",
+      "resource": "/system/history"
+    },
+    {
+      "operation": "system.identity",
+      "description": "Read the router identity",
+      "mutating": false,
+      "shape": "SINGLETON_PRINT",
+      "resource": "/system/identity"
+    },
+    {
+      "operation": "log.list",
+      "description": "List recent RouterOS log entries",
+      "mutating": false,
+      "optionalParameters": ["where", "proplist"],
+      "shape": "RESOURCE_LIST",
+      "resource": "/log"
+    },
+    {
+      "operation": "system.reboot",
+      "description": "Reboot the router",
+      "mutating": true,
+      "shape": "ONE_SHOT",
+      "transportCommands": {
+        "SSH": {"command": "/system/reboot"},
+        "API": {"command": "/system/reboot"},
+        "REST": {"method": "POST", "path": "/rest/system/reboot"}
+      }
+    },
+    {
+      "operation": "tool.ping",
+      "description": "Run a bounded native ICMP ping from the router",
+      "mutating": false,
+      "requiredParameters": ["address"],
+      "optionalParameters": ["count", "interval", "timeout", "size", "ttl", "src-address", "interface", "routing-table", "dscp"],
+      "defaults": {"count": 4},
+      "numericRanges": {
+        "count": {"minimum": 1, "maximum": 100},
+        "size": {"minimum": 1, "maximum": 65500},
+        "ttl": {"minimum": 1, "maximum": 255},
+        "dscp": {"minimum": 0, "maximum": 63}
+      },
+      "shape": "ONE_SHOT",
+      "transportCommands": {
+        "SSH": {"command": "/ping", "parameters": {"address": "address"}, "passThrough": ["count", "interval", "timeout", "size", "ttl", "src-address", "interface", "routing-table", "dscp"]},
+        "API": {"command": "/ping", "parameters": {"address": "address"}, "passThrough": ["count", "interval", "timeout", "size", "ttl", "src-address", "interface", "routing-table", "dscp"]},
+        "REST": {"method": "POST", "path": "/rest/ping", "parameters": {"address": "address"}, "passThrough": ["count", "interval", "timeout", "size", "ttl", "src-address", "interface", "routing-table", "dscp"]}
+      }
+    },
+    {
+      "operation": "tool.arp-ping",
+      "description": "Run a bounded native ARP ping from the router",
+      "mutating": false,
+      "requiredParameters": ["address"],
+      "optionalParameters": ["count", "interval", "timeout", "size", "ttl", "src-address", "interface", "routing-table", "dscp"],
+      "defaults": {"count": 4},
+      "numericRanges": {
+        "count": {"minimum": 1, "maximum": 100},
+        "size": {"minimum": 1, "maximum": 65500},
+        "ttl": {"minimum": 1, "maximum": 255},
+        "dscp": {"minimum": 0, "maximum": 63}
+      },
+      "shape": "ONE_SHOT",
+      "transportCommands": {
+        "SSH": {"command": "/ping", "parameters": {"address": "address"}, "fixed": {"arp-ping": "yes"}, "passThrough": ["count", "interval", "timeout", "size", "ttl", "src-address", "interface", "routing-table", "dscp"]},
+        "API": {"command": "/ping", "parameters": {"address": "address"}, "fixed": {"arp-ping": "yes"}, "passThrough": ["count", "interval", "timeout", "size", "ttl", "src-address", "interface", "routing-table", "dscp"]},
+        "REST": {"method": "POST", "path": "/rest/ping", "parameters": {"address": "address"}, "fixed": {"arp-ping": "yes"}, "passThrough": ["count", "interval", "timeout", "size", "ttl", "src-address", "interface", "routing-table", "dscp"]}
+      }
+    },
+    {
+      "operation": "tool.traceroute",
+      "description": "Trace the routed path from the router to a destination",
+      "mutating": false,
+      "requiredParameters": ["address"],
+      "optionalParameters": ["count", "max-hops", "timeout", "protocol", "port", "src-address", "interface", "routing-table", "use-dns"],
+      "defaults": {"count": 3},
+      "numericRanges": {
+        "count": {"minimum": 1, "maximum": 100},
+        "max-hops": {"minimum": 1, "maximum": 255},
+        "port": {"minimum": 1, "maximum": 65535}
+      },
+      "shape": "ONE_SHOT",
+      "transportCommands": {
+        "SSH": {"command": "/tool/traceroute", "parameters": {"address": "address"}, "passThrough": ["count", "max-hops", "timeout", "protocol", "port", "src-address", "interface", "routing-table", "use-dns"]},
+        "API": {"command": "/tool/traceroute", "parameters": {"address": "address"}, "passThrough": ["count", "max-hops", "timeout", "protocol", "port", "src-address", "interface", "routing-table", "use-dns"]},
+        "REST": {"method": "POST", "path": "/rest/tool/traceroute", "parameters": {"address": "address"}, "passThrough": ["count", "max-hops", "timeout", "protocol", "port", "src-address", "interface", "routing-table", "use-dns"]}
+      }
+    },
+    {
+      "operation": "tool.dns.resolve",
+      "description": "Resolve a DNS name using the router's resolver",
+      "mutating": false,
+      "requiredParameters": ["name"],
+      "optionalParameters": ["server", "type"],
+      "shape": "ONE_SHOT",
+      "transportCommands": {
+        "SSH": {"command": "/resolve", "parameters": {"domain-name": "name"}, "passThrough": ["server", "type"]},
+        "API": {"command": "/resolve", "parameters": {"domain-name": "name"}, "passThrough": ["server", "type"]},
+        "REST": {"method": "POST", "path": "/rest/resolve", "parameters": {"domain-name": "name"}, "passThrough": ["server", "type"]}
+      }
+    }
+  ]
+}

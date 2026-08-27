@@ -1,6 +1,7 @@
-package com.mikrotikmcp.router;
+package com.mikrotikmcp.router.transport;
 
 import com.mikrotikmcp.credentials.CredentialRecord;
+import com.mikrotikmcp.router.model.CompiledRouterCommand;
 import io.modelcontextprotocol.json.McpJsonDefaults;
 
 import javax.net.ssl.SSLContext;
@@ -21,15 +22,12 @@ import java.util.stream.Collectors;
 
 public final class RestRouterTransport implements RouterTransport {
     @Override
-    public RouterExecutionResult execute(CredentialRecord profile, CompiledRouterCommand command) throws Exception {
+    public TransportExecutionResult execute(CredentialRecord profile, CompiledRouterCommand command) throws Exception {
         if (!(command instanceof CompiledRouterCommand.Rest rest)) {
             throw new IllegalArgumentException("REST transport received a non-REST command");
         }
-        // RouterOS REST is normally exposed by www-ssl. Port 80 is supported
-        // for deliberately unencrypted lab setups; certificate verification
-        // controls trust, not whether REST uses TLS.
-        String scheme = profile.port() == 80 ? "http" : "https";
-        String base = scheme + "://" + profile.host() + ":" + profile.port();
+        String scheme = profile.restTls() ? "https" : "http";
+        String base = scheme + "://" + profile.host() + ":" + profile.restPort();
         String query = rest.query().entrySet().stream()
                 .map(entry -> encode(entry.getKey()) + "=" + encode(String.valueOf(entry.getValue())))
                 .collect(Collectors.joining("&"));
@@ -49,12 +47,12 @@ public final class RestRouterTransport implements RouterTransport {
                 .build();
         HttpResponse<String> response = client(profile).send(request, HttpResponse.BodyHandlers.ofString());
         boolean success = response.statusCode() >= 200 && response.statusCode() < 300;
-        return new RouterExecutionResult(success, "HTTP " + response.statusCode(),
+        return new TransportExecutionResult(success, "HTTP " + response.statusCode(),
                 response.body().isBlank() ? List.of() : List.of(response.body()));
     }
 
     private static HttpClient client(CredentialRecord profile) throws Exception {
-        HttpClient.Builder builder = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10));
+        HttpClient.Builder builder = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(2_500));
         if (!profile.verifyTlsCertificate()) builder.sslContext(insecureSslContext());
         return builder.build();
     }

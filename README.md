@@ -16,7 +16,7 @@ mvn clean package
 The agent-ready, self-contained JAR is created at:
 
 ```text
-target/mikrotik-mcp-0.2.0-SNAPSHOT-all.jar
+target/mikrotik-mcp-0.4.0-SNAPSHOT-all.jar
 ```
 
 ## Run as an MCP server
@@ -24,7 +24,7 @@ target/mikrotik-mcp-0.2.0-SNAPSHOT-all.jar
 The server uses MCP stdio transport. Its stdout is reserved for protocol traffic, so it can be launched directly by an MCP client or agent:
 
 ```text
-java -jar target/mikrotik-mcp-0.2.0-SNAPSHOT-all.jar
+java -jar target/mikrotik-mcp-0.4.0-SNAPSHOT-all.jar
 ```
 
 It exposes these tools:
@@ -32,9 +32,9 @@ It exposes these tools:
 - `hello_world` — accepts `{ "name": "Codex" }` and returns `Hello, Codex!`
 - `router_profiles` — lists profile names and non-secret connection metadata.
 - `command_library` — lists normalized commands or explains one command's required and optional parameters.
-- `router_exec` — executes a normalized command through SSH, RouterOS API, or REST using a named profile.
+- `router_exec` — executes a normalized command using a named profile and MCP-owned automatic transport selection.
 
-The MCP server now loads one named router profile from the local SQLite database for each `router_exec` call, compiles the normalized operation, opens the selected SSH, RouterOS API, or REST connection, executes one request, returns the response, and closes the connection. Credentials are not accepted as tool arguments.
+The MCP server loads one named router profile from the local SQLite database for each `router_exec` call. The agent cannot select a transport. The MCP tries eligible transports in API, REST, SSH order and reports the transport used. Read-only commands may fall back after failure; commands marked `mutating=true` are attempted exactly once. Credentials are not accepted as tool arguments.
 
 ## Stateless command execution sample
 
@@ -42,12 +42,11 @@ The MCP server now loads one named router profile from the local SQLite database
 
 The sample is not registered in the default server because it executes arbitrary commands with the MCP process's operating-system privileges. Use it only in a trusted and isolated deployment, and register `CommandExecutionSample.tool()` explicitly when you are ready to accept that risk.
 
-`router_exec` accepts a profile name, transport, normalized operation, and operation parameters:
+`router_exec` accepts only a profile name, normalized operation, and operation parameters:
 
 ```json
 {
   "profile": "core-router",
-  "transport": "ssh",
   "operation": "interface.list",
   "parameters": {
     "proplist": "name,type,disabled"
@@ -55,7 +54,63 @@ The sample is not registered in the default server because it executes arbitrary
 }
 ```
 
-The implementation chooses the transport at runtime, compiles the operation, opens one connection, executes it, returns the RouterOS response, and closes the connection. SSH becomes `/interface print proplist=name,type,disabled`, API becomes `/interface/print` with a `.proplist` attribute, and REST becomes `GET /rest/interface?.proplist=name,type,disabled`.
+The implementation chooses the transport internally, compiles the operation for that transport, opens one connection, executes it, returns the RouterOS response with sanitized routing-attempt metadata, and closes the connection. Disabled transports and transports without applicable credentials are skipped. Plain API and REST are available for the current non-TLS setup; enable their TLS options in the profile when RouterOS certificates are ready.
+
+## JSON command catalog
+
+Router-specific command knowledge is data, not Java branching. All bundled operations are defined in `src/main/resources/router-commands.json`. `RouterCommandCompiler` understands only seven reusable shapes:
+
+The router implementation is separated by responsibility:
+
+```text
+router/
+├── catalog/    JSON definitions, validation, loading, and reload snapshots
+├── command/    normalized command compiler
+├── model/      shared immutable command and transport model types
+├── transport/  one-shot SSH, API, and REST clients
+├── execution/  automatic selection, fallback policy, and execution results
+└── tools/      agent-facing MCP schemas and handlers
+```
+
+- `RESOURCE_LIST`
+- `RESOURCE_GET`
+- `RESOURCE_ADD`
+- `RESOURCE_SET`
+- `RESOURCE_ID_ACTION`
+- `SINGLETON_PRINT`
+- `ONE_SHOT`
+
+Installed users can add or override command definitions by placing `*.json` catalogs in:
+
+```text
+%APPDATA%\MikroTikMcp\commands.d\
+```
+
+The directory is created automatically. Catalog changes are detected and loaded without restarting the MCP. `command_library` accepts `{ "reload": true }` for an explicit reload and reports the active user-catalog directory. Invalid edits are rejected as a complete snapshot, logged, and the last valid command registry remains active.
+
+Use `src/main/resources/router-command-schema.json` for editor validation and `examples/custom-command-catalog.json` as a working three-transport example. A catalog has this form:
+
+```json
+{
+  "schemaVersion": 1,
+  "commands": [
+    {
+      "operation": "tool.custom-read",
+      "description": "Example read-only command",
+      "mutating": false,
+      "requiredParameters": ["value"],
+      "shape": "ONE_SHOT",
+      "transportCommands": {
+        "SSH": {"command": "/put", "parameters": {"value": "value"}},
+        "API": {"command": "/put", "parameters": {"value": "value"}},
+        "REST": {"method": "POST", "path": "/rest/tool/custom-read", "parameters": {"value": "value"}}
+      }
+    }
+  ]
+}
+```
+
+`parameters` maps RouterOS argument names to normalized input names. `fixed` adds literal arguments, `passThrough` forwards declared inputs with the same name, `flags` adds valueless RouterOS arguments, and `proplist: true` enables `.proplist` forwarding. Defaults and numeric ranges are also data in the catalog. User overrides cannot relabel a built-in mutating operation as read-only.
 
 ## Diagnostics
 
@@ -75,7 +130,6 @@ Example native ping:
 ```json
 {
   "profile": "core-router",
-  "transport": "api",
   "operation": "tool.ping",
   "parameters": {
     "address": "1.1.1.1",
@@ -90,12 +144,12 @@ Example native ping:
 The project includes a basic Swing CRUD application backed by SQLite:
 
 ```text
-java -cp target/mikrotik-mcp-0.2.0-SNAPSHOT-all.jar com.mikrotikmcp.credentials.CredentialManagerApplication
+java -cp target/mikrotik-mcp-0.4.0-SNAPSHOT-all.jar com.mikrotikmcp.credentials.CredentialManagerApplication
 ```
 
 On Windows, the database is stored at `%APPDATA%\MikroTikMcp\credentials.db`.
 
-The GUI stores router profile details, transport, port, username, password or SSH key path, key passphrase, and TLS verification preference. For this initial version, secret fields are stored in the SQLite file as ordinary application data. Protect the database file and do not use this version on a shared or untrusted Windows account; encrypted credential storage should be added before production use.
+The GUI stores router profile details, separate API/REST/SSH enablement and ports, API/REST TLS settings, username, password or SSH key path, key passphrase, and certificate verification preference. Existing single-transport profiles are migrated automatically: their original port is preserved for that transport, while conventional fallback ports are populated for the others. API and REST require a stored password; a key-only profile is eligible only for SSH. For this initial version, secret fields are stored in the SQLite file as ordinary application data. Protect the database file and do not use this version on a shared or untrusted Windows account; encrypted credential storage should be added before production use.
 
 ## Logging
 

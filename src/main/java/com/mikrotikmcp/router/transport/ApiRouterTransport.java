@@ -1,6 +1,7 @@
-package com.mikrotikmcp.router;
+package com.mikrotikmcp.router.transport;
 
 import com.mikrotikmcp.credentials.CredentialRecord;
+import com.mikrotikmcp.router.model.CompiledRouterCommand;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocket;
@@ -19,7 +20,7 @@ import java.util.List;
 /** Minimal RouterOS binary API client for one-shot command execution. */
 public final class ApiRouterTransport implements RouterTransport {
     @Override
-    public RouterExecutionResult execute(CredentialRecord profile, CompiledRouterCommand command) throws Exception {
+    public TransportExecutionResult execute(CredentialRecord profile, CompiledRouterCommand command) throws Exception {
         if (!(command instanceof CompiledRouterCommand.Api api)) {
             throw new IllegalArgumentException("API transport received a non-API command");
         }
@@ -31,21 +32,19 @@ public final class ApiRouterTransport implements RouterTransport {
             boolean success = replies.stream().noneMatch(reply ->
                     reply.type().equals("!trap") || reply.type().equals("!fatal"));
             List<String> responses = replies.stream().map(ApiSentence::display).toList();
-            return new RouterExecutionResult(success, "RouterOS API replies=" + replies.size(), responses);
+            return new TransportExecutionResult(success, "RouterOS API replies=" + replies.size(), responses);
         }
     }
 
     private static Socket openSocket(CredentialRecord profile) throws Exception {
-        // RouterOS API uses 8728 for plain TCP and 8729 for TLS by convention.
-        // The profile's certificate flag applies only to the TLS variant.
-        if (profile.port() != 8729) {
+        if (!profile.apiTls()) {
             Socket socket = new Socket();
-            socket.connect(new InetSocketAddress(profile.host(), profile.port()), 10_000);
+            socket.connect(new InetSocketAddress(profile.host(), profile.apiPort()), 2_500);
             return socket;
         }
         if (profile.verifyTlsCertificate()) {
             Socket socket = javax.net.ssl.SSLSocketFactory.getDefault().createSocket();
-            socket.connect(new InetSocketAddress(profile.host(), profile.port()), 10_000);
+            socket.connect(new InetSocketAddress(profile.host(), profile.apiPort()), 2_500);
             ((SSLSocket) socket).startHandshake();
             return socket;
         }
@@ -53,7 +52,7 @@ public final class ApiRouterTransport implements RouterTransport {
         SSLContext context = SSLContext.getInstance("TLS");
         context.init(null, new javax.net.ssl.TrustManager[]{trust}, new SecureRandom());
         SSLSocket socket = (SSLSocket) context.getSocketFactory().createSocket();
-        socket.connect(new InetSocketAddress(profile.host(), profile.port()), 10_000);
+        socket.connect(new InetSocketAddress(profile.host(), profile.apiPort()), 2_500);
         socket.startHandshake();
         return socket;
     }

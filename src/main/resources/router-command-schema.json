@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mikrotik-mcp.local/router-command-schema.json",
+  "title": "MikroTik MCP command catalog",
+  "type": "object",
+  "required": ["schemaVersion", "commands"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "commands": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/command"}
+    }
+  },
+  "$defs": {
+    "stringArray": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[a-zA-Z0-9_.-]+$"},
+      "uniqueItems": true
+    },
+    "range": {
+      "type": "object",
+      "required": ["minimum", "maximum"],
+      "additionalProperties": false,
+      "properties": {
+        "minimum": {"type": "integer"},
+        "maximum": {"type": "integer"}
+      }
+    },
+    "transportSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {"type": "string", "pattern": "^/"},
+        "method": {"enum": ["GET", "POST", "PUT", "PATCH", "DELETE"]},
+        "path": {"type": "string", "pattern": "^/rest/"},
+        "parameters": {"type": "object", "additionalProperties": {"type": "string"}},
+        "fixed": {"type": "object"},
+        "passThrough": {"$ref": "#/$defs/stringArray"},
+        "flags": {"$ref": "#/$defs/stringArray"},
+        "proplist": {"type": "boolean"}
+      }
+    },
+    "command": {
+      "type": "object",
+      "required": ["operation", "description", "mutating", "shape"],
+      "additionalProperties": false,
+      "properties": {
+        "operation": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*$"},
+        "description": {"type": "string", "minLength": 1},
+        "mutating": {"type": "boolean"},
+        "requiredParameters": {"$ref": "#/$defs/stringArray"},
+        "optionalParameters": {"$ref": "#/$defs/stringArray"},
+        "transports": {
+          "type": "array",
+          "items": {"enum": ["SSH", "API", "REST"]},
+          "uniqueItems": true
+        },
+        "shape": {
+          "enum": ["RESOURCE_LIST", "RESOURCE_GET", "RESOURCE_ADD", "RESOURCE_SET", "RESOURCE_ID_ACTION", "SINGLETON_PRINT", "ONE_SHOT"]
+        },
+        "resource": {"type": "string", "pattern": "^/"},
+        "action": {"type": "string"},
+        "defaults": {"type": "object"},
+        "numericRanges": {"type": "object", "additionalProperties": {"$ref": "#/$defs/range"}},
+        "transportCommands": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "SSH": {"$ref": "#/$defs/transportSpec"},
+            "API": {"$ref": "#/$defs/transportSpec"},
+            "REST": {"$ref": "#/$defs/transportSpec"}
+          }
+        }
+      }
+    }
+  }
+}

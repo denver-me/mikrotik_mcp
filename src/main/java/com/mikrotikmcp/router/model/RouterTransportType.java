@@ -1,4 +1,4 @@
-package com.mikrotikmcp.router;
+package com.mikrotikmcp.router.model;
 
 public enum RouterTransportType {
     SSH,

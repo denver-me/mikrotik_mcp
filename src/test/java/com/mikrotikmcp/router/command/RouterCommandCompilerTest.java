@@ -1,4 +1,8 @@
-package com.mikrotikmcp.router;
+package com.mikrotikmcp.router.command;
+
+import com.mikrotikmcp.router.model.CompiledRouterCommand;
+import com.mikrotikmcp.router.model.RouterTransportType;
+import com.mikrotikmcp.router.model.SurfaceCommand;
 
 import org.junit.jupiter.api.Test;
 

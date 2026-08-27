@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "commands": [
+    {
+      "operation": "tool.custom-read",
+      "description": "Example user-defined one-shot read command",
+      "mutating": false,
+      "requiredParameters": ["value"],
+      "shape": "ONE_SHOT",
+      "transportCommands": {
+        "SSH": {
+          "command": "/put",
+          "parameters": {"value": "value"}
+        },
+        "API": {
+          "command": "/put",
+          "parameters": {"value": "value"}
+        },
+        "REST": {
+          "method": "POST",
+          "path": "/rest/tool/custom-read",
+          "parameters": {"value": "value"}
+        }
+      }
+    }
+  ]
+}

@@ -1,4 +1,7 @@
-package com.mikrotikmcp.router;
+package com.mikrotikmcp.router.tools;
+
+import com.mikrotikmcp.router.catalog.CommandDefinition;
+import com.mikrotikmcp.router.catalog.SurfaceCommandDictionary;
 
 import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.spec.McpSchema;
@@ -11,9 +14,9 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /** MCP discovery tool for the normalized command surface. */
-public final class CommandLibrarySample {
+public final class CommandLibraryTool {
 
-    private CommandLibrarySample() {
+    private CommandLibraryTool() {
     }
 
     public static SyncToolSpecification tool() {
@@ -25,20 +28,25 @@ public final class CommandLibrarySample {
                                         "properties", Map.of(
                                                 "operation", Map.of(
                                                         "type", "string",
-                                                        "description", "Optional operation name for details.")),
+                                                        "description", "Optional operation name for details."),
+                                                "reload", Map.of(
+                                                        "type", "boolean",
+                                                        "description", "Reload user JSON command definitions before reading the library.")),
                                         "additionalProperties", false))
-                        .description("Lists or explains normalized RouterOS operations supported by router_exec.")
+                        .description("Lists, reloads, or explains JSON-defined RouterOS operations supported by router_exec.")
                         .build())
                 .callHandler((exchange, request) -> describe(request))
                 .build();
     }
 
     private static CallToolResult describe(CallToolRequest request) {
+        if (Boolean.TRUE.equals(request.arguments().get("reload"))) SurfaceCommandDictionary.reload();
         Object requested = request.arguments().get("operation");
         String text;
         if (requested == null || String.valueOf(requested).isBlank()) {
-            text = SurfaceCommandDictionary.all().stream()
-                    .map(CommandLibrarySample::summary)
+            text = "userCatalogDirectory=" + SurfaceCommandDictionary.userDirectory() + "\n"
+                    + SurfaceCommandDictionary.all().stream()
+                    .map(CommandLibraryTool::summary)
                     .collect(Collectors.joining("\n"));
         }
         else {
@@ -46,9 +54,9 @@ public final class CommandLibrarySample {
             text = command.operation() + "\n"
                     + command.description() + "\n"
                     + "mutating=" + command.mutating() + "\n"
+                    + "shape=" + command.shape() + "\n"
                     + "requiredParameters=" + command.requiredParameters() + "\n"
-                    + "optionalParameters=" + command.optionalParameters() + "\n"
-                    + "transports=" + command.transports();
+                    + "optionalParameters=" + command.optionalParameters();
         }
         return CallToolResult.builder()
                 .content(List.of(new McpSchema.TextContent(text)))
@@ -57,6 +65,7 @@ public final class CommandLibrarySample {
 
     private static String summary(CommandDefinition command) {
         return command.operation() + " | mutating=" + command.mutating()
+                + " | shape=" + command.shape()
                 + " | required=" + command.requiredParameters()
                 + " | optional=" + command.optionalParameters();
     }

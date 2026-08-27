@@ -4,9 +4,9 @@ import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.server.McpSyncServer;
 import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
 import io.modelcontextprotocol.json.McpJsonDefaults;
-import com.mikrotikmcp.router.CommandLibrarySample;
-import com.mikrotikmcp.router.RouterExecSample;
-import com.mikrotikmcp.router.RouterProfilesTool;
+import com.mikrotikmcp.router.tools.CommandLibraryTool;
+import com.mikrotikmcp.router.tools.RouterExecTool;
+import com.mikrotikmcp.router.tools.RouterProfilesTool;
 import com.mikrotikmcp.logging.McpLogging;
 import io.modelcontextprotocol.spec.McpSchema;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
@@ -30,7 +30,7 @@ public final class MikroTikMcpApplication {
         McpLogging.initialize();
         var transportProvider = new StdioServerTransportProvider(McpJsonDefaults.getMapper());
         McpSyncServer server = McpServer.sync(transportProvider)
-                .serverInfo("mikrotik-mcp", "0.2.0")
+                .serverInfo("mikrotik-mcp", "0.4.0")
                 .capabilities(McpSchema.ServerCapabilities.builder().tools(true).build())
                 .toolCall(
                         Tool.builder(
@@ -50,9 +50,9 @@ public final class MikroTikMcpApplication {
                         })
                 .build();
 
-        server.addTool(RouterExecSample.tool());
+        server.addTool(RouterExecTool.tool());
         server.addTool(RouterProfilesTool.tool());
-        server.addTool(CommandLibrarySample.tool());
+        server.addTool(CommandLibraryTool.tool());
 
         Runtime.getRuntime().addShutdownHook(new Thread(server::close));
     }

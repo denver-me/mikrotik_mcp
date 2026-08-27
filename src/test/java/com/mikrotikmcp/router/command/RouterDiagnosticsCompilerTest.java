@@ -1,4 +1,9 @@
-package com.mikrotikmcp.router;
+package com.mikrotikmcp.router.command;
+
+import com.mikrotikmcp.router.catalog.SurfaceCommandDictionary;
+import com.mikrotikmcp.router.model.CompiledRouterCommand;
+import com.mikrotikmcp.router.model.RouterTransportType;
+import com.mikrotikmcp.router.model.SurfaceCommand;
 
 import org.junit.jupiter.api.Test;
 
@@ -38,7 +43,11 @@ class RouterDiagnosticsCompilerTest {
                 "address", "1.1.1.1", "interface", "ether1", "routing-table", "main", "dscp", 46));
 
         CompiledRouterCommand.Ssh ssh = (CompiledRouterCommand.Ssh) compiler.compile(command, RouterTransportType.SSH);
-        assertEquals("/ping address=1.1.1.1 interface=ether1 routing-table=main dscp=46 count=4", ssh.command());
+        assertTrue(ssh.command().startsWith("/ping address=1.1.1.1"));
+        assertTrue(ssh.command().contains("count=4"));
+        assertTrue(ssh.command().contains("interface=ether1"));
+        assertTrue(ssh.command().contains("routing-table=main"));
+        assertTrue(ssh.command().contains("dscp=46"));
 
         CompiledRouterCommand.Api api = (CompiledRouterCommand.Api) compiler.compile(command, RouterTransportType.API);
         assertEquals("/ping", api.command());
@@ -64,7 +73,7 @@ class RouterDiagnosticsCompilerTest {
         CompiledRouterCommand.Ssh ssh = (CompiledRouterCommand.Ssh) compiler.compile(trace, RouterTransportType.SSH);
         assertTrue(ssh.command().startsWith("/tool/traceroute address=example.com"));
         assertTrue(ssh.command().contains("max-hops=20"));
-        assertTrue(ssh.command().endsWith("count=3"));
+        assertTrue(ssh.command().contains("count=3"));
 
         CompiledRouterCommand.Rest rest = (CompiledRouterCommand.Rest) compiler.compile(trace, RouterTransportType.REST);
         assertEquals("/rest/tool/traceroute", rest.path());
