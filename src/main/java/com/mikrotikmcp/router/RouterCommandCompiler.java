@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /** Compiles the normalized surface into SSH, API, or REST request shapes. */
@@ -12,7 +13,9 @@ public final class RouterCommandCompiler {
 
     public CompiledRouterCommand compile(SurfaceCommand command, RouterTransportType transport) {
         Objects.requireNonNull(transport, "transport must not be null");
-        SurfaceCommandDictionary.require(command.operation());
+        CommandDefinition definition = SurfaceCommandDictionary.require(command.operation());
+        definition.validate(command.parameters(), transport);
+        DiagnosticParameterValidator.validate(command);
         return switch (transport) {
             case SSH -> compileSsh(command);
             case API -> compileApi(command);
@@ -27,7 +30,23 @@ public final class RouterCommandCompiler {
         String menu = operation.substring(0, operation.lastIndexOf('.')).replace('.', '/');
         StringBuilder result = new StringBuilder("/").append(menu);
 
-        if (operation.endsWith(".list")) {
+        if (operation.equals("interface.ethernet.monitor")) {
+            result.setLength(0);
+            result.append("/interface/ethernet monitor numbers=").append(cli(p, "interface"))
+                    .append(" once");
+            appendProplistCli(result, p.get("proplist"));
+        }
+        else if (operation.equals("interface.traffic.monitor")) {
+            result.setLength(0);
+            result.append("/interface monitor-traffic interface=").append(cli(p, "interface"))
+                    .append(" once");
+            appendProplistCli(result, p.get("proplist"));
+        }
+        else if (operation.equals("interface.ethernet.cable-test")) {
+            result.setLength(0);
+            result.append("/interface/ethernet cable-test numbers=").append(cli(p, "interface"));
+        }
+        else if (operation.endsWith(".list")) {
             result.append(" print");
             appendWhere(result, p.get("where"));
             appendProplistCli(result, p.get("proplist"));
@@ -47,21 +66,31 @@ public final class RouterCommandCompiler {
             result.append(' ').append(action)
                     .append(' ').append(cli(p, "id"));
         }
-        else if (operation.equals("system.resource") || operation.equals("system.identity")) {
+        else if (isPrintSingleton(operation)) {
             result.setLength(0);
-            result.append(operation.equals("system.resource")
-                    ? "/system/resource print" : "/system/identity print");
+            result.append(singletonPath(operation)).append(" print");
             appendProplistCli(result, p.get("proplist"));
         }
         else if (operation.equals("system.reboot")) {
             result.append(" reboot");
         }
-        else if (operation.equals("tool.ping")) {
+        else if (operation.equals("tool.ping") || operation.equals("tool.arp-ping")) {
             result.setLength(0);
             result.append("/ping address=").append(cli(p, "address"));
-            if (p.containsKey("count")) {
-                result.append(" count=").append(cli(p, "count"));
-            }
+            appendCliOptions(result, p, pingOptionNames());
+            if (operation.equals("tool.arp-ping")) result.append(" arp-ping=yes");
+            if (!p.containsKey("count")) result.append(" count=4");
+        }
+        else if (operation.equals("tool.traceroute")) {
+            result.setLength(0);
+            result.append("/tool/traceroute address=").append(cli(p, "address"));
+            appendCliOptions(result, p, tracerouteOptionNames());
+            if (!p.containsKey("count")) result.append(" count=3");
+        }
+        else if (operation.equals("tool.dns.resolve")) {
+            result.setLength(0);
+            result.append("/resolve domain-name=").append(cli(p, "name"));
+            appendCliOptions(result, p, List.of("server", "type"));
         }
         return new CompiledRouterCommand.Ssh(result.toString());
     }
@@ -73,14 +102,31 @@ public final class RouterCommandCompiler {
         Map<String, Object> attributes = new LinkedHashMap<>();
         List<String> queries = new ArrayList<>();
 
-        if (operation.endsWith(".list")) {
+        if (operation.equals("interface.ethernet.monitor")) {
+            resource = "/interface/ethernet/monitor";
+            attributes.put("numbers", required(p, "interface"));
+            attributes.put("once", "");
+            addProplist(attributes, p.get("proplist"));
+        }
+        else if (operation.equals("interface.traffic.monitor")) {
+            resource = "/interface/monitor-traffic";
+            attributes.put("interface", required(p, "interface"));
+            attributes.put("once", "");
+            addProplist(attributes, p.get("proplist"));
+        }
+        else if (operation.equals("interface.ethernet.cable-test")) {
+            resource = "/interface/ethernet/cable-test";
+            attributes.put("numbers", required(p, "interface"));
+        }
+        else if (operation.endsWith(".list")) {
             resource += "/print";
             addProplist(attributes, p.get("proplist"));
             addQueries(queries, p.get("where"));
         }
         else if (operation.endsWith(".get")) {
             resource += "/print";
-            attributes.put(".id", required(p, "id"));
+            queries.add(".id=" + required(p, "id"));
+            addProplist(attributes, p.get("proplist"));
         }
         else if (operation.endsWith(".add")) {
             resource += "/add";
@@ -98,20 +144,30 @@ public final class RouterCommandCompiler {
                 attributes.putAll(properties(p));
             }
         }
-        else if (operation.equals("system.resource") || operation.equals("system.identity")) {
-            resource = operation.equals("system.resource")
-                    ? "/system/resource/print" : "/system/identity/print";
+        else if (isPrintSingleton(operation)) {
+            resource = singletonPath(operation) + "/print";
             addProplist(attributes, p.get("proplist"));
         }
         else if (operation.equals("system.reboot")) {
             resource = "/system/reboot";
         }
-        else if (operation.equals("tool.ping")) {
+        else if (operation.equals("tool.ping") || operation.equals("tool.arp-ping")) {
             resource = "/ping";
             attributes.put("address", required(p, "address"));
-            if (p.containsKey("count")) {
-                attributes.put("count", p.get("count"));
-            }
+            copyOptions(attributes, p, pingOptionNames());
+            if (operation.equals("tool.arp-ping")) attributes.put("arp-ping", "yes");
+            attributes.putIfAbsent("count", 4);
+        }
+        else if (operation.equals("tool.traceroute")) {
+            resource = "/tool/traceroute";
+            attributes.put("address", required(p, "address"));
+            copyOptions(attributes, p, tracerouteOptionNames());
+            attributes.putIfAbsent("count", 3);
+        }
+        else if (operation.equals("tool.dns.resolve")) {
+            resource = "/resolve";
+            attributes.put("domain-name", required(p, "name"));
+            copyOptions(attributes, p, List.of("server", "type"));
         }
         return new CompiledRouterCommand.Api(resource, attributes, queries);
     }
@@ -123,6 +179,22 @@ public final class RouterCommandCompiler {
         Map<String, Object> query = new LinkedHashMap<>();
         Map<String, Object> body = new LinkedHashMap<>();
 
+        if (operation.equals("interface.ethernet.monitor")) {
+            body.put("numbers", required(p, "interface"));
+            body.put("once", "");
+            addProplist(body, p.get("proplist"));
+            return new CompiledRouterCommand.Rest("POST", "/rest/interface/ethernet/monitor", query, body);
+        }
+        if (operation.equals("interface.traffic.monitor")) {
+            body.put("interface", required(p, "interface"));
+            body.put("once", "");
+            addProplist(body, p.get("proplist"));
+            return new CompiledRouterCommand.Rest("POST", "/rest/interface/monitor-traffic", query, body);
+        }
+        if (operation.equals("interface.ethernet.cable-test")) {
+            body.put("numbers", required(p, "interface"));
+            return new CompiledRouterCommand.Rest("POST", "/rest/interface/ethernet/cable-test", query, body);
+        }
         if (operation.endsWith(".list")) {
             addRestWhere(query, p.get("where"));
             addRestProplist(query, p.get("proplist"));
@@ -150,21 +222,31 @@ public final class RouterCommandCompiler {
         if (operation.endsWith(".remove")) {
             return new CompiledRouterCommand.Rest("DELETE", resource + "/" + path(required(p, "id")), query, body);
         }
-        if (operation.equals("system.resource") || operation.equals("system.identity")) {
-            resource = operation.equals("system.resource")
-                    ? "/rest/system/resource" : "/rest/system/identity";
+        if (isPrintSingleton(operation)) {
+            resource = "/rest" + singletonPath(operation);
             addRestProplist(query, p.get("proplist"));
             return new CompiledRouterCommand.Rest("GET", resource, query, body);
         }
         if (operation.equals("system.reboot")) {
             return new CompiledRouterCommand.Rest("POST", "/rest/system/reboot", query, body);
         }
-        if (operation.equals("tool.ping")) {
+        if (operation.equals("tool.ping") || operation.equals("tool.arp-ping")) {
             body.put("address", required(p, "address"));
-            if (p.containsKey("count")) {
-                body.put("count", p.get("count"));
-            }
+            copyOptions(body, p, pingOptionNames());
+            if (operation.equals("tool.arp-ping")) body.put("arp-ping", "yes");
+            body.putIfAbsent("count", 4);
             return new CompiledRouterCommand.Rest("POST", "/rest/ping", query, body);
+        }
+        if (operation.equals("tool.traceroute")) {
+            body.put("address", required(p, "address"));
+            copyOptions(body, p, tracerouteOptionNames());
+            body.putIfAbsent("count", 3);
+            return new CompiledRouterCommand.Rest("POST", "/rest/tool/traceroute", query, body);
+        }
+        if (operation.equals("tool.dns.resolve")) {
+            body.put("domain-name", required(p, "name"));
+            copyOptions(body, p, List.of("server", "type"));
+            return new CompiledRouterCommand.Rest("POST", "/rest/resolve", query, body);
         }
         throw new IllegalArgumentException("No REST compiler for " + operation);
     }
@@ -243,5 +325,43 @@ public final class RouterCommandCompiler {
 
     private static String path(Object value) {
         return String.valueOf(value).replace("/", "%2F");
+    }
+
+    private static boolean isPrintSingleton(String operation) {
+        return Set.of("system.resource", "system.identity", "system.health", "system.routerboard",
+                "ip.dns.status").contains(operation);
+    }
+
+    private static String singletonPath(String operation) {
+        return switch (operation) {
+            case "system.resource" -> "/system/resource";
+            case "system.identity" -> "/system/identity";
+            case "system.health" -> "/system/health";
+            case "system.routerboard" -> "/system/routerboard";
+            case "ip.dns.status" -> "/ip/dns";
+            default -> throw new IllegalArgumentException("Not a singleton operation: " + operation);
+        };
+    }
+
+    private static List<String> pingOptionNames() {
+        return List.of("count", "interval", "timeout", "size", "ttl", "src-address", "interface",
+                "routing-table", "dscp");
+    }
+
+    private static List<String> tracerouteOptionNames() {
+        return List.of("count", "max-hops", "timeout", "protocol", "port", "src-address", "interface",
+                "routing-table", "use-dns");
+    }
+
+    private static void appendCliOptions(StringBuilder result, Map<String, Object> parameters, List<String> names) {
+        for (String name : names) {
+            if (parameters.containsKey(name)) result.append(' ').append(name).append('=').append(cliValue(parameters.get(name)));
+        }
+    }
+
+    private static void copyOptions(Map<String, Object> target, Map<String, Object> parameters, List<String> names) {
+        for (String name : names) {
+            if (parameters.containsKey(name)) target.put(name, parameters.get(name));
+        }
     }
 }

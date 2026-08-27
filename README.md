@@ -16,7 +16,7 @@ mvn clean package
 The agent-ready, self-contained JAR is created at:
 
 ```text
-target/mikrotik-mcp-0.1.0-SNAPSHOT-all.jar
+target/mikrotik-mcp-0.2.0-SNAPSHOT-all.jar
 ```
 
 ## Run as an MCP server
@@ -24,12 +24,15 @@ target/mikrotik-mcp-0.1.0-SNAPSHOT-all.jar
 The server uses MCP stdio transport. Its stdout is reserved for protocol traffic, so it can be launched directly by an MCP client or agent:
 
 ```text
-java -jar target/mikrotik-mcp-0.1.0-SNAPSHOT-all.jar
+java -jar target/mikrotik-mcp-0.2.0-SNAPSHOT-all.jar
 ```
 
-It exposes one tool:
+It exposes these tools:
 
 - `hello_world` — accepts `{ "name": "Codex" }` and returns `Hello, Codex!`
+- `router_profiles` — lists profile names and non-secret connection metadata.
+- `command_library` — lists normalized commands or explains one command's required and optional parameters.
+- `router_exec` — executes a normalized command through SSH, RouterOS API, or REST using a named profile.
 
 The MCP server now loads one named router profile from the local SQLite database for each `router_exec` call, compiles the normalized operation, opens the selected SSH, RouterOS API, or REST connection, executes one request, returns the response, and closes the connection. Credentials are not accepted as tool arguments.
 
@@ -39,10 +42,11 @@ The MCP server now loads one named router profile from the local SQLite database
 
 The sample is not registered in the default server because it executes arbitrary commands with the MCP process's operating-system privileges. Use it only in a trusted and isolated deployment, and register `CommandExecutionSample.tool()` explicitly when you are ready to accept that risk.
 
-`src/main/java/com/mikrotikmcp/router/RouterExecSample.java` shows the next layer: a `router_exec` tool accepts a `transport`, normalized `operation`, and operation `parameters`:
+`router_exec` accepts a profile name, transport, normalized operation, and operation parameters:
 
 ```json
 {
+  "profile": "core-router",
   "transport": "ssh",
   "operation": "interface.list",
   "parameters": {
@@ -51,14 +55,42 @@ The sample is not registered in the default server because it executes arbitrary
 }
 ```
 
-The implementation chooses the transport branch at runtime and returns the compiled request shape. SSH becomes `/interface print proplist=name,type,disabled`, API becomes `/interface/print` with a `.proplist` attribute, and REST becomes `GET /rest/interface?.proplist=name,type,disabled`. The actual network clients can consume these compiled request records when router access is enabled. The default server exposes both `router_exec` and `command_library`; the former compiles but does not open a router connection yet, and the latter lists supported operations and parameters for the agent.
+The implementation chooses the transport at runtime, compiles the operation, opens one connection, executes it, returns the RouterOS response, and closes the connection. SSH becomes `/interface print proplist=name,type,disabled`, API becomes `/interface/print` with a `.proplist` attribute, and REST becomes `GET /rest/interface?.proplist=name,type,disabled`.
+
+## Diagnostics
+
+Diagnostics use the same normalized `router_exec` surface as configuration operations. The command library includes:
+
+- Reachability: `tool.ping`, `tool.arp-ping`, `tool.traceroute`, `tool.dns.resolve`.
+- Layer 2/neighbor state: `ip.arp.list`, `ip.arp.get`, `ipv6.neighbor.list`, `ip.neighbor.list`, `interface.bridge.host.list`, `ip.dhcp-server.lease.list`.
+- Interface health: `interface.ethernet.monitor`, `interface.traffic.monitor`, and the explicitly mutating `interface.ethernet.cable-test`.
+- Routing and sessions: `ip.route.list`, `ip.route.get`, `routing.rule.list`, `routing.bgp.session.list`, `routing.ospf.neighbor.list`.
+- Traffic and resolver state: `ip.firewall.connection.list`, `ip.dns.status`, `ip.dns.cache.list`, `ip.dns.cache.all.list`.
+- Router health: `system.resource`, `system.health`, `system.routerboard`, `system.package.list`, `system.history.list`, and `log.list`.
+
+Ping defaults to four packets and traceroute defaults to three probes. Count and numeric network parameters are range checked before connecting. Continuous streaming diagnostics such as Torch, packet sniffer quick mode, and bandwidth-test are intentionally excluded from this stateless one-shot surface because they require a session lifecycle or can create disruptive load.
+
+Example native ping:
+
+```json
+{
+  "profile": "core-router",
+  "transport": "api",
+  "operation": "tool.ping",
+  "parameters": {
+    "address": "1.1.1.1",
+    "count": 4,
+    "routing-table": "main"
+  }
+}
+```
 
 ## Credential manager GUI
 
 The project includes a basic Swing CRUD application backed by SQLite:
 
 ```text
-java -cp target/mikrotik-mcp-0.1.0-SNAPSHOT-all.jar com.mikrotikmcp.credentials.CredentialManagerApplication
+java -cp target/mikrotik-mcp-0.2.0-SNAPSHOT-all.jar com.mikrotikmcp.credentials.CredentialManagerApplication
 ```
 
 On Windows, the database is stored at `%APPDATA%\MikroTikMcp\credentials.db`.

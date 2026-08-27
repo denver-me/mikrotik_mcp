@@ -15,10 +15,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 public final class RestRouterTransport implements RouterTransport {
@@ -39,11 +37,15 @@ public final class RestRouterTransport implements RouterTransport {
         String body = McpJsonDefaults.getMapper().writeValueAsString(rest.body());
         String auth = Base64.getEncoder().encodeToString(
                 (profile.username() + ":" + nullToEmpty(profile.password())).getBytes(StandardCharsets.UTF_8));
+        HttpRequest.BodyPublisher publisher = rest.body().isEmpty()
+                && (rest.method().equals("GET") || rest.method().equals("DELETE"))
+                ? HttpRequest.BodyPublishers.noBody()
+                : HttpRequest.BodyPublishers.ofString(body);
         HttpRequest request = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofSeconds(30))
                 .header("Authorization", "Basic " + auth)
                 .header("Content-Type", "application/json")
-                .method(rest.method(), HttpRequest.BodyPublishers.ofString(body))
+                .method(rest.method(), publisher)
                 .build();
         HttpResponse<String> response = client(profile).send(request, HttpResponse.BodyHandlers.ofString());
         boolean success = response.statusCode() >= 200 && response.statusCode() < 300;

@@ -4,9 +4,6 @@ import com.mikrotikmcp.credentials.CredentialRecord;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocket;
-import javax.net.ssl.SSLSocketFactory;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.net.InetSocketAddress;
@@ -17,9 +14,7 @@ import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.HexFormat;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /** Minimal RouterOS binary API client for one-shot command execution. */
 public final class ApiRouterTransport implements RouterTransport {
@@ -43,7 +38,7 @@ public final class ApiRouterTransport implements RouterTransport {
     private static Socket openSocket(CredentialRecord profile) throws Exception {
         // RouterOS API uses 8728 for plain TCP and 8729 for TLS by convention.
         // The profile's certificate flag applies only to the TLS variant.
-        if (profile.port() == 8728) {
+        if (profile.port() != 8729) {
             Socket socket = new Socket();
             socket.connect(new InetSocketAddress(profile.host(), profile.port()), 10_000);
             return socket;
@@ -74,6 +69,7 @@ public final class ApiRouterTransport implements RouterTransport {
 
         private void login(String username, String password) throws Exception {
             List<ApiSentence> first = send(List.of("/login", "=name=" + username, "=password=" + empty(password)));
+            requireNoFailure(first, "RouterOS API login failed");
             String challenge = first.stream().flatMap(sentence -> sentence.words().stream())
                     .filter(word -> word.startsWith("=ret=")).findFirst().orElse(null);
             if (challenge == null) return;

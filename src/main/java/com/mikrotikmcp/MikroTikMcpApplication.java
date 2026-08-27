@@ -30,7 +30,7 @@ public final class MikroTikMcpApplication {
         McpLogging.initialize();
         var transportProvider = new StdioServerTransportProvider(McpJsonDefaults.getMapper());
         McpSyncServer server = McpServer.sync(transportProvider)
-                .serverInfo("mikrotik-mcp", "0.1.0")
+                .serverInfo("mikrotik-mcp", "0.2.0")
                 .capabilities(McpSchema.ServerCapabilities.builder().tools(true).build())
                 .toolCall(
                         Tool.builder(

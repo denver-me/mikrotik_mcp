@@ -46,7 +46,8 @@ public final class CommandLibrarySample {
             text = command.operation() + "\n"
                     + command.description() + "\n"
                     + "mutating=" + command.mutating() + "\n"
-                    + "parameters=" + command.parameters() + "\n"
+                    + "requiredParameters=" + command.requiredParameters() + "\n"
+                    + "optionalParameters=" + command.optionalParameters() + "\n"
                     + "transports=" + command.transports();
         }
         return CallToolResult.builder()
@@ -56,6 +57,7 @@ public final class CommandLibrarySample {
 
     private static String summary(CommandDefinition command) {
         return command.operation() + " | mutating=" + command.mutating()
-                + " | params=" + command.parameters();
+                + " | required=" + command.requiredParameters()
+                + " | optional=" + command.optionalParameters();
     }
 }
